@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="一个私密的个人写作与生活实验空间。">
+  <meta name="color-scheme" content="dark">
+  <title>放手，你的身后是整个宇宙</title>
+  <link rel="stylesheet" href="style.css?v=20261221-5">
+  <script src="translations.js?v=20261218-15" defer></script>
+  <script src="app.js?v=20261221-3" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="#home"><span class="logo" aria-hidden="true"></span><span data-i18n>放手，你的身后是整个宇宙</span></a>
+      <nav class="top-nav" aria-label="主导航">
+        <button id="background-toggle" class="secondary" type="button" aria-haspopup="dialog" data-i18n>创作背景</button>
+        <button id="music-toggle" class="music-toggle" type="button" aria-label="静音背景音乐" aria-pressed="false" hidden>🔊</button>
+        <button id="language-toggle" class="language-toggle" type="button" lang="en" aria-label="Switch to English">EN</button>
+      </nav>
+    </div>
+  </header>
+  <main id="main"></main>
+  <footer class="foot">
+    <div class="foot-inner">
+      <button id="privacy" class="quiet" type="button"><span aria-hidden="true">⌑</span><span class="privacy-label" data-i18n>本地保存说明</span></button>
+      <button id="motion" class="quiet" type="button" aria-pressed="false">减少动态效果</button>
+    </div>
+  </footer>
+  <p id="save-error" role="alert" data-i18n hidden>浏览器暂时无法保存。当前修改只保留在这个页面，刷新或关闭后可能丢失。</p>
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+    <form method="dialog">
+      <h2 id="privacy-title" data-i18n>本地保存说明</h2>
+      <p data-i18n>在「走向自我」页面写下的文字只在当次显示，完成或离开页面后会清除。以前的实验和清单记录仍保存在创建它们的浏览器里。</p>
+      <p data-i18n>无需账号。实验文字只留在浏览器里，无上传、跨设备同步、AI 分析或改写。清除网站数据、使用无痕模式或更换浏览器，可能让这些记录无法恢复。共用同一浏览器配置的人也可能看到这些文字。</p>
+      <button class="primary" data-i18n>知道了</button>
+    </form>
+  </dialog>
+</body>
+</html>
