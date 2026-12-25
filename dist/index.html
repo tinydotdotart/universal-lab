@@ -6,9 +6,9 @@
   <meta name="description" content="一个私密的个人写作与生活实验空间。">
   <meta name="color-scheme" content="dark">
   <title>放手，你的身后是整个宇宙</title>
-  <link rel="stylesheet" href="style.css?v=20261221-5">
-  <script src="translations.js?v=20261218-15" defer></script>
-  <script src="app.js?v=20261221-3" defer></script>
+  <link rel="stylesheet" href="style.css?v=20261225-1">
+  <script src="translations.js?v=20261222-2" defer></script>
+  <script src="app.js?v=20261225-1" defer></script>
 </head>
 <body>
   <header class="top">
@@ -24,16 +24,21 @@
   <main id="main"></main>
   <footer class="foot">
     <div class="foot-inner">
-      <button id="privacy" class="quiet" type="button"><span aria-hidden="true">⌑</span><span class="privacy-label" data-i18n>本地保存说明</span></button>
+      <button id="privacy" class="quiet" type="button"><span aria-hidden="true">⌑</span><span class="privacy-label" data-i18n>隐私与数据说明</span></button>
       <button id="motion" class="quiet" type="button" aria-pressed="false">减少动态效果</button>
     </div>
   </footer>
   <p id="save-error" role="alert" data-i18n hidden>浏览器暂时无法保存。当前修改只保留在这个页面，刷新或关闭后可能丢失。</p>
   <dialog id="privacy-dialog" aria-labelledby="privacy-title">
     <form method="dialog">
-      <h2 id="privacy-title" data-i18n>本地保存说明</h2>
-      <p data-i18n>在「走向自我」页面写下的文字只在当次显示，完成或离开页面后会清除。以前的实验和清单记录仍保存在创建它们的浏览器里。</p>
-      <p data-i18n>无需账号。实验文字只留在浏览器里，无上传、跨设备同步、AI 分析或改写。清除网站数据、使用无痕模式或更换浏览器，可能让这些记录无法恢复。共用同一浏览器配置的人也可能看到这些文字。</p>
+      <h2 id="privacy-title" data-i18n>隐私与数据说明</h2>
+      <p data-i18n>我们尊重并保护每一位体验者的隐私。</p>
+      <ul>
+        <li><strong data-i18n>无需注册</strong><span data-i18n>：使用本网站无需创建账号，也无需提供任何个人身份信息。</span></li>
+        <li><strong data-i18n>内容不上传</strong><span data-i18n>：你在体验过程中输入的所有文字仅在当前浏览器中临时处理，不会上传至服务器，也不会用于人工智能分析、广告或其他用途。</span></li>
+        <li><strong data-i18n>即时清除</strong><span data-i18n>：体验结束、刷新或离开页面后，所有输入内容及由此生成的清单将立即清除，不会形成历史记录，也无法恢复。</span></li>
+        <li><strong data-i18n>不收集个人信息</strong><span data-i18n>：本网站不会主动收集、存储、分享或出售任何个人信息。</span></li>
+      </ul>
       <button class="primary" data-i18n>知道了</button>
     </form>
   </dialog>

@@ -56,7 +56,18 @@ languageToggle.addEventListener("click", () => {
   state.language = state.language === "en" ? "zh-CN" : "en";
   save();
   updateLanguage();
-  render();
+  // Keep transient forms and submitted lists mounted during a language change.
+  const form = main.querySelector(".hero-release");
+  if (form) {
+    for (const node of main.querySelectorAll("[data-message]")) {
+      node.textContent = t(node.dataset.message);
+    }
+    const sky = main.querySelector(".home-universe");
+    sky?.setAttribute("aria-label", t(sky.dataset.description));
+    const card = main.querySelector(".attempt-card");
+    card?.setAttribute("aria-label", card.querySelector("h2").textContent);
+    form.dispatchEvent(new Event("languagechange"));
+  } else render();
   languageToggle.focus();
 });
 
@@ -75,6 +86,12 @@ function element(tag, className, value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (value !== undefined) node.textContent = value;
+  return node;
+}
+
+function message(node, key) {
+  node.dataset.message = key;
+  node.textContent = t(key);
   return node;
 }
 
@@ -231,15 +248,16 @@ function renderHome() {
   const hero = element("section", "hero");
   const sky = element("canvas", "sky home-universe");
   sky.tabIndex = 0;
-  sky.setAttribute("aria-label", t("深空星野。拖动或使用方向键移动视野，按 Home 恢复视野。"));
+  sky.dataset.description = "深空星野。拖动或使用方向键移动视野，按 Home 恢复视野。";
+  sky.setAttribute("aria-label", t(sky.dataset.description));
   const content = element("div", "hero-content");
   const form = element("form", "hero-release");
-  const prompt = element("label", "home-release-prompt", t("写下此刻让你不安的事，试着将暂时无法掌控的一切交给宇宙!"));
+  const prompt = message(element("label", "home-release-prompt"), "写下此刻让你不安的事，试着将暂时无法掌控的一切交给宇宙!");
   const input = element("textarea");
   input.id = "home-release-input";
   input.rows = 2;
   prompt.htmlFor = input.id;
-  const release = element("button", "primary", t("交给宇宙"));
+  const release = message(element("button", "primary"), "交给宇宙");
   release.disabled = true;
   input.addEventListener("input", () => { release.disabled = !input.value.trim(); });
   form.append(prompt, input, release);
@@ -251,9 +269,9 @@ function renderHome() {
     release.disabled = true;
   });
   content.append(
-    element("h1", "visually-hidden", t("放手，你的身后是整个宇宙")),
+    message(element("h1", "visually-hidden"), "放手，你的身后是整个宇宙"),
     form,
-    link(t("如果暂时放下了恐惧，你真正想过怎样的人生？"), "hero-continue", "#preparation")
+    message(link("", "hero-continue", "#preparation"), "如果暂时放下了恐惧，你真正想过怎样的人生？")
   );
   hero.append(sky, content);
   main.append(hero);
@@ -495,7 +513,7 @@ function renderExperiment() {
   reminder.id = "attempt-reminder";
   reminder.setAttribute("role", "status");
   input.setAttribute("aria-describedby", reminder.id);
-  label.append(element("span", "", t("此刻，在这片只属于你的宇宙里，你真正想说什么，又想做什么？")), input);
+  label.append(message(element("span"), "此刻，在这片只属于你的宇宙里，你真正想说什么，又想做什么？"), input);
   const attempt = button(t("我愿尝试"), "primary");
   attempt.type = "submit";
   attempt.disabled = true;
@@ -512,6 +530,7 @@ function renderExperiment() {
     return flagged;
   }
   input.addEventListener("input", updateReminder);
+  form.addEventListener("languagechange", updateReminder);
   form.append(inputGroup, attempt);
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -523,7 +542,7 @@ function renderExperiment() {
     showAttemptDelivery(room, text, input, flagged);
   });
   content.append(
-    element("h1", "visually-hidden", t("实验记录")),
+    message(element("h1", "visually-hidden"), "实验记录"),
     form
   );
   room.append(content);
@@ -558,8 +577,8 @@ function showAttemptDelivery(room, text, returnFocus, flagged) {
   const frames = planetSurfaces[Math.floor(Math.random() * planetSurfaces.length)];
   const card = element("section", "attempt-card");
   card.setAttribute("role", "dialog");
-  const title = t(flagged ? "本次写下的想法" : "我愿尝试的清单");
-  card.setAttribute("aria-label", title);
+  const title = flagged ? "本次写下的想法" : "我愿尝试的清单";
+  card.setAttribute("aria-label", t(title));
   const constellation = element("div", "attempt-constellation");
   constellation.setAttribute("aria-hidden", "true");
   constellation.append(
@@ -568,13 +587,35 @@ function showAttemptDelivery(room, text, returnFocus, flagged) {
     element("span", "attempt-ringed-planet"),
     element("span", "attempt-star", "✦")
   );
-  const close = button(t("完成"), "primary", dismiss);
+  const list = attemptList(text);
+  text = "";
+  const actions = element("div", "attempt-actions");
+  const status = element("p", "attempt-copy-status");
+  status.setAttribute("role", "status");
+  const copy = message(button("", "secondary", async () => {
+    const lines = Array.from(list.children, item => item.textContent).join("\n");
+    try {
+      await navigator.clipboard.writeText(lines);
+      message(status, "已复制到剪贴板");
+    } catch {
+      if (!layer.isConnected) return;
+      const range = document.createRange();
+      range.selectNodeContents(list);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      message(status, "无法自动复制，请手动复制清单内容。");
+    }
+  }), "复制清单");
+  const close = message(button("", "primary", finish), "完成");
+  actions.append(copy, close);
   card.append(
     constellation,
-    element("h2", "", title),
-    attemptList(text),
-    element("p", "attempt-closing", t(flagged ? illegalActReminder : "不如去真实的人生试一试吧！如果你感到失控和害怕，记得放手交给宇宙！")),
-    close
+    message(element("h2"), title),
+    list,
+    message(element("p", "attempt-closing"), flagged ? illegalActReminder : "不如去真实的人生试一试吧！如果你感到失控和害怕，记得放手交给宇宙！"),
+    actions,
+    status
   );
   layer.append(planet, card);
   room.append(layer);
@@ -587,14 +628,13 @@ function showAttemptDelivery(room, text, returnFocus, flagged) {
   const started = performance.now();
   let frame;
   function spin(now) {
-    if (!layer.isConnected || !context) return;
+    if (!layer.isConnected || !context || now-started >= 1550) return;
     context.clearRect(0, 0, 72, 72);
-    context.drawImage(frames[Math.floor((now - started) / 70) % frames.length], 0, 0);
+    context.drawImage(makePlanetTexture(frames, Math.floor((now-started)/70) % planetSpinFrames), 0, 0, 72, 72);
     if (!still) frame = requestAnimationFrame(spin);
   }
-  spin(started);
-
   if (!still && planet.animate) {
+    spin(started);
     const bounds = layer.getBoundingClientRect();
     const side = Math.random() < .5 ? -1 : 1;
     const startX = side * bounds.width * (.45 + Math.random() * .2);
@@ -602,18 +642,56 @@ function showAttemptDelivery(room, text, returnFocus, flagged) {
     planet.animate([
       { transform: `translate(${startX}px, ${startY}px) scale(.22) rotate(${side * -40}deg)`, opacity: 0 },
       { opacity: 1, offset: .15 },
-      { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1 }
-    ], { duration: 1700, easing: "cubic-bezier(.22, .7, .25, 1)", fill: "backwards" });
+      { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1, offset: .78 },
+      { transform: "translate(0, 0) scale(.8)", opacity: 0 }
+    ], { duration: 1550, easing: "cubic-bezier(.22, .7, .25, 1)" });
     card.animate([
-      { transform: "translateY(-70px) scale(.12)", opacity: 0 },
+      { transform: "translateY(12px) scale(.96)", opacity: 0 },
       { transform: "none", opacity: 1 }
     ], { duration: 750, delay: 1550, easing: "cubic-bezier(.2, .8, .25, 1.05)", fill: "backwards" });
-    setTimeout(() => close.focus({ preventScroll: true }), 1600);
+    setTimeout(() => {
+      if (layer.isConnected && !layer.inert) close.focus({ preventScroll: true });
+    }, 1600);
   } else {
     close.focus({ preventScroll: true });
   }
 
+  function finish() {
+    if (layer.inert) return;
+    cancelAnimationFrame(frame);
+    list.replaceChildren();
+    status.textContent = "";
+    returnFocus.form.reset();
+    const content = room.querySelector(".prep-content");
+    const ending = element("div", "journey-ending");
+    const farewell = element("h1", "journey-farewell");
+    farewell.tabIndex = -1;
+    farewell.append(
+      element("span", "", t("谢谢你的这次宇宙之旅。")),
+      element("span", "", t("愿你的人生之旅更加轻松，自在。"))
+    );
+    ending.append(farewell, link(t("返回首页"), "journey-home", "#home"));
+    room.classList.add("is-finished");
+    room.append(ending);
+    for (const node of [layer, content]) {
+      node.inert = true;
+      if (still || !node.animate) node.remove();
+      else node.animate([{opacity:1}, {opacity:0}], {
+        duration: 950, easing: "ease-in-out", fill: "forwards"
+      }).onfinish = () => node.remove();
+    }
+    if (!still && farewell.animate) {
+      Array.from(farewell.children).forEach((line, i) => {
+        line.animate([{opacity:0}, {opacity:1}], {
+          duration: 1500, delay: 1000 + i*1250, easing: "ease-in-out", fill: "backwards"
+        });
+      });
+    }
+    farewell.focus({preventScroll:true});
+  }
+
   function dismiss() {
+    if (layer.inert) return;
     cancelAnimationFrame(frame);
     layer.remove();
     returnFocus.focus({ preventScroll: true });
@@ -938,10 +1016,10 @@ function showReleaseUniverse(texts, returnFocus, fromHome = false, ids = []) {
       const elapsed = still ? 0 : (now - orbitStartedAt) * (fromHome ? homeOrbitSpeed : 1);
       const phase = still ? stillOrbitPhase : orbitPhase(elapsed);
       const approach = still ? 0 : universeApproach(now - (fromHome ? orbitStartedAt : started));
-      const view = paintUniverse(context, width, height, .9, fromHome ? 0 : phase, 0, 0, approach);
+      const view = paintUniverse(context, width, height, .9, phase, 0, 0, approach);
       if (fromHome) view.planetTime = homePlanetTime(now, still);
       paintPlanets(context, width, height, view, .9, elapsed, fromHome);
-      paintStardust(context, width, height, view, .9, phase, !fromHome);
+      paintStardust(context, width, height, view, .9, phase);
       if (fromHome) {
         paintHomeReleasedPlanets(context, width, height, view, now, released);
       } else {
@@ -1214,12 +1292,12 @@ function attachSky(canvas, { getReleased, intensity = 1, interactive = false, pl
     const elapsed = animate ? (timestamp - orbitStartedAt) * (planetStream ? homeOrbitSpeed : 1) : 0;
     const phase = animate ? orbitPhase(elapsed) : stillOrbitPhase;
     const approach = animate && !getReleased ? universeApproach(timestamp - (planetStream ? orbitStartedAt : enteredAt)) : 0;
-    const camera = paintUniverse(context, width, height, intensity, planetStream ? 0 : phase, view.x, view.y, approach);
+    const camera = paintUniverse(context, width, height, intensity, phase, view.x, view.y, approach);
     if (planetStream) camera.planetTime = homePlanetTime(timestamp, !animate);
     if (getReleased) paintSavedStars(context, width, height, getReleased(), camera);
     else {
       paintPlanets(context, width, height, camera, intensity, elapsed, planetStream);
-      paintStardust(context, width, height, camera, intensity, phase, !planetStream);
+      paintStardust(context, width, height, camera, intensity, phase);
       if (planetStream) paintHomeReleasedPlanets(context, width, height, camera, timestamp);
       drawScene?.(context, width, height, camera, animate ? (timestamp - enteredAt) / 1000 : Infinity);
     }
@@ -1292,7 +1370,7 @@ function attachDeepFieldControls(canvas, target, refresh) {
 
 const universeStill = new Image();
 universeStill.src = "euclid-deep-field.jpg";
-const orbitDuration = 44000;
+const orbitDuration = 96000;
 const homeOrbitSpeed = 2 / 3;
 const orbitStartedAt = performance.now();
 const stillOrbitPhase = 0;
@@ -1311,6 +1389,69 @@ function homePlanetTime(timestamp, still) {
 }
 
 const planetSpinFrames = 72;
+const grain = Float32Array.from({ length: 65536 }, seeded(64213));
+function spaceNoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y);
+  let u = x - i, v = y - j;
+  u *= u * (3 - 2 * u);
+  v *= v * (3 - 2 * v);
+  const a = i & 255, b = (i + 1) & 255, c = (j & 255) << 8, d = ((j + 1) & 255) << 8;
+  return (grain[c+a]*(1-u)+grain[c+b]*u)*(1-v)+(grain[d+a]*(1-u)+grain[d+b]*u)*v;
+}
+
+// Wrap longitude so the terrain stays continuous across the date line.
+function terrainMap(surface, index) {
+  const map = new Float32Array(256 * 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) {
+    const v = y + index * 147;
+    const n = spaceNoise(x/16,v/16)*.5 + spaceNoise(x/8,v/8)*.26
+      + spaceNoise(x/4,v/4)*.14 + spaceNoise(x/2,v/2)*.07 + spaceNoise(x,v)*.03;
+    const turbulence = spaceNoise(x/8,v/3)*.65 + spaceNoise(x/2,v)*.35;
+    const t = y + 5*n + 1.7*turbulence;
+    let value = .36 + n*.84 + .3*turbulence;
+    if (surface.bands) value = .89 + .15*Math.sin(t*.72) + .09*Math.sin(t*2.6)
+      + .07*Math.sin(t*4.8) + .42*(turbulence-.5);
+    if (surface.ice) value += .18 - .44*Math.exp(-Math.abs(n-.48)*115);
+    if (surface.lava) value = .24 + n*.5 + 1.4*Math.exp(-Math.abs(n-.52)*60);
+    map[y*256+x] = value;
+  }
+  if (surface.craters) {
+    const random = seeded(84+index);
+    for (let i=0; i<155; i++) {
+      const cx = random()*256, cy = random()*128, r = 1 + random()**4*8;
+      const rx = r / Math.max(.32,Math.sin(cy*Math.PI/128));
+      for (let y=Math.max(0,Math.floor(cy-r*1.3)); y<Math.min(128,cy+r*1.3); y++)
+        for (let x=Math.floor(cx-rx*1.3); x<cx+rx*1.3; x++) {
+          const d = Math.hypot((x-cx)/rx,(y-cy)/r);
+          if (d<1.3) map[y*256+(x&255)] *= .62 + .38*Math.min(1,d*d) + .34*Math.exp(-((d-1)**2)*55);
+        }
+    }
+  }
+  return map;
+}
+function prepareSurface(surface, index) {
+  const map = terrainMap(surface, index);
+  const atmosphere = surface.lava ? .08 : surface.craters ? .16 : surface.bands ? .66 : .45;
+  const clouds = atmosphere > .4 ? new Uint8Array(map.length) : null;
+  const relief = new Int8Array(map.length * 2);
+  // Cache local slopes and wind-sheared cloud cover in longitude/latitude space.
+  for (let y=0; y<128; y++) for (let x=0; x<256; x++) {
+    const row=y*256, i=row+x;
+    const strength=surface.bands ? 14 : surface.lava ? 12 : 54;
+    relief[2*i]=(map[row+((x+1)&255)]-map[row+((x+255)&255)])*strength;
+    relief[2*i+1]=(map[y<127 ? i+256 : i]-map[y>0 ? i-256 : i])*strength;
+    if (clouds) {
+      const v=y+index*137;
+      const warp=spaceNoise(x/16,v/9)*8;
+      const u=x+6*Math.sin(v*.24+warp*.45);
+      const density=.54*spaceNoise(u/32,(v+warp)/10)
+        + .31*spaceNoise(u/8,v/4) + .15*spaceNoise(u/2,v);
+      clouds[i]=smoothFade((density-.51)/.28)*(surface.bands ? 86 : 142);
+    }
+  }
+  return { ...surface, map, atmosphere, clouds, relief };
+}
+
 const planetSurfaces = [
   { color: [213, 159, 105], bands: true },
   { color: [74, 149, 230], bands: true },
@@ -1334,8 +1475,7 @@ const planetSurfaces = [
   { color: [150, 132, 236], ice: true, bands: true },
   { color: [255, 214, 150], lava: true },
   { color: [88, 120, 210] }
-].map(surface => Array.from({ length: planetSpinFrames }, (_, index) =>
-  makePlanetTexture(surface, index / planetSpinFrames * Math.PI * 2)));
+].map(prepareSurface);
 
 const planets = (() => {
   const random = seeded(743);
@@ -1357,6 +1497,33 @@ const planets = (() => {
   });
 })();
 
+const extraTinyPlanets = 258;
+const mediumSmallPlanets = Array.from({ length: 22 }, (_, i) => ({
+  orbit: .24 + ((i * 9) % 22) * .023,
+  angle: .72 + i * Math.PI * (3 - Math.sqrt(5)),
+  size: .012 + ((i * 7) % 22) * .001,
+  surface: (i * 13 + 3) % planetSurfaces.length,
+  distance: 1.08 + ((i * 5) % 22) * .016,
+  rings: i % 4 === 1,
+  tilt: .83 * Math.sin(i * 1.74)
+}));
+const smallPlanetStream = (() => {
+  const random = seeded(97423);
+  return [
+    { count: 220, min: .0018, max: .004, limit: .006 },
+    { count: 110, min: .004, max: .011, limit: .015 },
+    { count: 22, min: .012, max: .021, limit: .027 }
+  ].flatMap(({ count, min, max, limit }) => Array.from({ length: count }, (_, i) => ({
+    orbit: .18 + .63 * Math.sqrt(random()),
+    angle: random() * Math.PI * 2,
+    size: min + random() * (max - min),
+    radiusLimit: limit,
+    surface: (i * 13 + 5) % planetSurfaces.length,
+    distance: 1.12 + random() * .42,
+    rings: random() < .13,
+    tilt: (random() - .5) * 1.5
+  })));
+})();
 const homePlanets = [
   { orbit: .12, size: .010, angle: 4.35, surface: 6, distance: 1.35 },
   { orbit: .16, size: .019, angle: 3.55, surface: 2, distance: 1.20 },
@@ -1395,24 +1562,36 @@ const homePlanets = [
   ...(() => {
     const random = seeded(51827);
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    return Array.from({ length: 136 }, (_, index) => ({
+    return Array.from({ length: 136 + extraTinyPlanets }, (_, index) => ({
       orbit: .08 + .74 * Math.sqrt(random()),
-      size: .0022 + random() ** 2.2 * .0098,
+      size: index < 306
+        ? .0012 + random() ** 2.8 * (index < 136 ? .007 : .0025)
+        : .0016 + random() ** 1.5 * .0024,
       angle: index * goldenAngle + random() * .6,
-      surface: Math.floor(random() * planetSurfaces.length),
+      // Distribute the new arrivals evenly across all 22 surface types.
+      surface: index < 306 ? Math.floor(random() * planetSurfaces.length)
+        : (index * 13) % planetSurfaces.length,
       distance: 1.12 + random() * .42,
-      rings: random() < .08
+      rings: random() < (index < 306 ? .08 : .16)
     }));
-  })()
-].map(({ surface, ...planet }, index, entries) => ({
-  ...planet,
-  textures: planetSurfaces[surface],
-  tilt: Math.sin(index * 2.4) * .48,
-  spinPhase: (index * .618) % 1,
-  spinPeriod: 6300 + index * 610,
-  arrivalPhase: ((index * 7) % entries.length + .5) / entries.length,
-  travelTime: 11000 + index * 613 % 6700
-}));
+  })(),
+  ...mediumSmallPlanets,
+  ...smallPlanetStream
+].map(({ surface, ...planet }, index, entries) => {
+  const originalCount = entries.length - extraTinyPlanets - mediumSmallPlanets.length - smallPlanetStream.length;
+  return {
+    ...planet,
+    textures: planetSurfaces[surface],
+    tilt: planet.tilt ?? Math.sin(index * 2.4) * .48,
+    spinPhase: (index * .618) % 1,
+    spinPeriod: 6300 + index * 610,
+    // Keep the original stream in phase and distribute the extra tiny planets independently.
+    arrivalPhase: index < originalCount
+      ? ((index * 7) % originalCount + .5) / originalCount
+      : (index * .618033989) % 1,
+    travelTime: 2.4 * (11000 + index * 613 % 6700)
+  };
+});
 
 const microPlanetColors = ["#eff5ff", "#d0dfff", "#83ccff", "#65e7e9", "#d9b5ff", "#ffa5c7", "#ffbb64", "#fff0a2", "#b8ffcf", "#ff9a86", "#a99bff", "#9ff3ff"];
 
@@ -1434,7 +1613,7 @@ const releaseFireworkSparks = (() => {
 
 const homeMicroPlanets = (() => {
   const random = seeded(24691);
-  return Array.from({ length: 4800 }, () => ({
+  return Array.from({ length: 21600 }, () => ({
     x: (random() - .5) * 2,
     y: (random() - .5) * 2,
     phase: random(),
@@ -1557,7 +1736,7 @@ function paintPreparationRide(ctx) {
   }
 
   ring(Math.PI, 2 * Math.PI);
-  ctx.drawImage(planetSurfaces[8][0], -radius, -radius, radius * 2, radius * 2);
+  ctx.drawImage(makePlanetTexture(planetSurfaces[8], 0), -radius, -radius, radius * 2, radius * 2);
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, 2 * Math.PI);
@@ -1793,8 +1972,8 @@ function paintHomeMicroPlanets(ctx, width, height, centerX, centerY, time, inten
     const y = centerY + dy;
     if (x < -12 || x > width + 12 || y < -12 || y > height + 12) continue;
 
-    const radius = particle.size * (.58 + perspective) * Math.min(1, span / 560 + .18);
-    const opacity = intensity * Math.min(1, progress * 11, (1 - progress) * 20)
+    const radius = particle.size * (.36 + perspective * .48) * Math.min(1, span / 560 + .18);
+    const opacity = intensity * .65 * Math.min(1, progress * 11, (1 - progress) * 20)
       * Math.min(.95, .23 + perspective * .36 + particle.size * .13);
     ctx.fillStyle = particle.color;
     ctx.globalAlpha = opacity;
@@ -1832,9 +2011,36 @@ function planetStreamDepth(distance, forward) {
   return 1 / Math.max(.16, distance - forward * .52);
 }
 
+function smoothFade(t) {
+  t = Math.max(0, Math.min(1, t));
+  return t * t * (3 - 2 * t);
+}
+
+function projectStreamBody(planet, phase, centerX, centerY, width, height, span, orbitWidth) {
+  const horizontal = Math.cos(planet.angle) * planet.orbit;
+  const forward = Math.sin(planet.angle) * planet.orbit;
+  const dx = orbitWidth * horizontal;
+  const dy = span * (forward * .35 - horizontal * .065);
+  const roomX = Math.max(1, dx < 0 ? centerX : width - centerX);
+  const roomY = Math.max(1, dy < 0 ? centerY : height - centerY);
+  const inverseDepth = planetStreamDistance(phase, planet.distance) - forward * .52;
+  // Match perspective velocity at the transition, then ease close passes.
+  const near = .85;
+  const depth = inverseDepth >= near ? 1 / inverseDepth
+    : (1 + Math.tanh((near - inverseDepth) / near)) / near;
+  const scale = planet.size * depth ** 1.42;
+  const limit = planet.radiusLimit ?? .155;
+  const radius = span * limit * Math.tanh(scale / limit);
+  const edge = depth * Math.max(Math.abs(dx) / roomX, Math.abs(dy) / roomY);
+  // Only opacity changes at the boundary. The center crosses it at half brightness.
+  const opacity = smoothFade(phase / .18) * smoothFade((1 - phase) / .075)
+    * smoothFade((1.14 - edge) / .28);
+  return { planet, depth, x: centerX + dx * depth, y: centerY + dy * depth, radius, opacity };
+}
+
 function projectHomePlanets(ctx, width, height, view, intensity) {
   const [centerX, centerY] = homePlanetCenter(width, height, view);
-  paintHomeMicroPlanets(ctx, width, height, centerX, centerY, view.planetTime, intensity);
+  paintHomeMicroPlanets(ctx, width, height, centerX, centerY, view.planetTime * .48, intensity);
   const span = Math.min(width, height);
   const orbitWidth = Math.min(width * .84, height * 1.65);
   const project = (orbit, angle, distance) => {
@@ -1851,7 +2057,7 @@ function projectHomePlanets(ctx, width, height, view, intensity) {
   ctx.save();
   ctx.lineWidth = 1.15;
   const tracks = Array.from({ length: 7 }, (_, index) => {
-    const phase = (view.planetTime / 8400 + index / 7) % 1;
+    const phase = (view.planetTime / 20160 + index / 7) % 1;
     return {
       orbit: .06 + phase * .72,
       distance: 1.08,
@@ -1859,7 +2065,7 @@ function projectHomePlanets(ctx, width, height, view, intensity) {
     };
   });
   for (const { orbit, distance, opacity = 1 } of tracks) {
-    ctx.globalAlpha = intensity * .66 * opacity;
+    ctx.globalAlpha = intensity * .085 * opacity;
     for (let side = 0; side < 2; side++) {
       ctx.beginPath();
       ctx.strokeStyle = side === 0 ? "#a9cbff48" : "#a9cbff26";
@@ -1878,55 +2084,64 @@ function projectHomePlanets(ctx, width, height, view, intensity) {
 
   return homePlanets.map(planet => {
     const phase = (planet.arrivalPhase + view.planetTime / planet.travelTime) % 1;
-    const distance = planetStreamDistance(phase, planet.distance);
-    const opacity = Math.min(1, phase / .18, (1 - phase) / .14);
-    const position = project(planet.orbit, planet.angle, distance);
-    return { planet, ...position, opacity, radius: span * planet.size * position.depth };
+    return projectStreamBody(planet, phase, centerX, centerY, width, height, span, orbitWidth);
   });
 }
 
-function makePlanetTexture({ color, bands, lava, craters, ice }, spin) {
-  const texture = element("canvas");
-  const size = texture.width = texture.height = 72;
-  const ctx = texture.getContext("2d");
-  if (!ctx) return texture;
-  const pixels = ctx.createImageData(size, size);
-  const rimColor = [128, 178, 240];
-  for (let row = 0; row < size; row++) {
-    for (let column = 0; column < size; column++) {
-      const x = (column + .5) / (size / 2) - 1;
-      const y = (row + .5) / (size / 2) - 1;
-      const distance = Math.hypot(x, y);
-      if (distance >= 1) continue;
-      const z = Math.sqrt(1 - distance ** 2);
-      const longitude = Math.atan2(x, z) + spin;
-      const latitude = Math.asin(y);
-      const cloud = Math.sin(longitude * 9 + Math.sin(latitude * 14))
-        * Math.cos(latitude * 18 + Math.sin(longitude * 13));
-      const feature = Math.cos(longitude * 2 + latitude * 5) * Math.cos(latitude * 3);
-      let surface = bands
-        ? .82 + .14 * Math.sin(latitude * 28 + cloud) + .10 * feature + .11 * cloud
-        : .71 + .22 * feature + .16 * cloud + .08 * Math.sin(longitude * 21) * Math.cos(latitude * 25);
-      if (lava) {
-        const fractures = Math.abs(Math.sin(longitude * 13 + Math.sin(latitude * 17) + cloud));
-        surface = .32 + surface * .37 + .95 * (1 - fractures) ** 13;
-      }
-      if (craters) surface *= 1 - .42 * Math.max(0, cloud) ** 6;
-      const cap = ice ? Math.max(0, Math.min(1, (Math.abs(latitude) - .82 + .12 * cloud) * 4)) : 0;
-      const light = .078 + .95 * Math.max(0, -.53 * x - .49 * y + .69 * z) ** .85;
-      const rim = (1 - z) ** 5 * Math.max(0, -.65 * x - .55 * y) * .36;
-      const pixel = (row * size + column) * 4;
-      for (let channel = 0; channel < color.length; channel++) {
-        const tone = color[channel] + (246 - color[channel]) * cap;
-        pixels.data[pixel + channel] = tone * surface * light + rim * rimColor[channel];
-      }
-      pixels.data[pixel + 3] = Math.min(255, (1 - distance) * size * 150);
-    }
+const sphereGrids = new Map();
+function sphereGrid(size) {
+  if (sphereGrids.has(size)) return sphereGrids.get(size);
+  const grid = [];
+  for (let j=0; j<size; j++) for (let i=0; i<size; i++) {
+    const x=(2*i+1)/size-1, y=(2*j+1)/size-1, d=x*x+y*y;
+    if (d>=1) continue;
+    const z=Math.sqrt(1-d);
+    grid.push({x,y,z,offset:4*(j*size+i),u:Math.round(Math.atan2(x,z)*128/Math.PI),
+      v:Math.floor(64+Math.asin(y)*128/Math.PI)*256,edge:Math.min(255,(1-d)*size*70)});
   }
-  ctx.putImageData(pixels, 0, 0);
-  return texture;
+  sphereGrids.set(size,grid);
+  return grid;
 }
 
+// Reuse a single raster per body and resolution, independent of animation length.
+function makePlanetTexture(surface, frame, angle=-2.4, size=96, body=surface) {
+  const direction = Math.round(angle*48);
+  let raster = body.raster;
+  if (!raster || raster.size!==size) {
+    const canvas=element("canvas");
+    canvas.width=canvas.height=size;
+    const ctx=canvas.getContext("2d");
+    raster=body.raster={canvas,ctx,size,image:ctx.createImageData(size,size)};
+  }
+  if (raster.frame===frame && raster.direction===direction) return raster.canvas;
+  raster.frame=frame;
+  raster.direction=direction;
+  const lx=.89*Math.cos(direction/48), ly=.89*Math.sin(direction/48);
+  const shift=Math.round(frame*256/planetSpinFrames);
+  const {color,map,ice,lava,clouds,relief,atmosphere}=surface;
+  const data=raster.image.data;
+  for (const {x,y,z,u,v,offset,edge} of sphereGrid(size)) {
+    const i=v+((u+shift)&255);
+    const h=map[i];
+    const cover=clouds ? clouds[i]/255 : 0;
+    const facing=x*lx+y*ly;
+    const incidence=facing+.455*z;
+    const slope=(relief[i*2]*lx+relief[i*2+1]*ly)/128;
+    const diffuse=Math.max(0,incidence-slope*z*Math.min(1,Math.max(0,incidence*6)));
+    const light=.06+.99*Math.sqrt(diffuse)*(.64+.36*diffuse);
+    const rim=(1-z)**3*Math.max(0,facing)*(.14+atmosphere);
+    const cap=ice ? Math.min(1,Math.max(0,(Math.abs(y)+.21*h-.86)*6)) : 0;
+    const emission=lava ? Math.max(0,h-.84)*.7 : 0;
+    for(let c=0;c<3;c++){
+      const tone=color[c]+(246-color[c])*cap;
+      const albedo=tone*h*(1-cover)+(230+7*c)*cover;
+      data[offset+c]=albedo*light+tone*emission+rim*(150+50*c)+c*3;
+    }
+    data[offset+3]=edge;
+  }
+  raster.ctx.putImageData(raster.image,0,0);
+  return raster.canvas;
+}
 function paintPlanets(ctx, width, height, view, intensity, elapsed, fromHome = false) {
   const span = Math.min(width, height);
   const parallaxX = (view.centerX - width / 2) * 1.22;
@@ -1943,40 +2158,75 @@ function paintPlanets(ctx, width, height, view, intensity, elapsed, fromHome = f
       radius: span * planet.size * depth
     };
   });
+  const [sunX,sunY] = fromHome ? homePlanetCenter(width,height,view) : [width/2+parallaxX,height*.43+parallaxY];
   projected.sort((a, b) => a.depth - b.depth);
 
   ctx.save();
   for (const { planet, depth, x, y, radius, opacity = 1 } of projected) {
+    if (opacity <= 0) continue;
     const extent = radius * (planet.rings ? 2.1 : 1.35);
     if (x + extent < 0 || x - extent > width || y + extent < 0 || y - extent > height) continue;
-    ctx.globalAlpha = intensity * opacity * Math.min(1, .64 + depth * .32);
-    if (radius > 3) glow(ctx, x, y, radius * 1.34, "#aecbff33", "#aecbff00");
+    const alpha = intensity * opacity * Math.min(1, .39 + depth * .58);
+    const lightAngle = Math.atan2(sunY-y,sunX-x);
+    if (radius > 3) {
+      ctx.globalAlpha = alpha * planet.textures.atmosphere * smoothFade((radius - 3) / 3);
+      glow(ctx, x+radius*.24*Math.cos(lightAngle), y+radius*.24*Math.sin(lightAngle),
+        radius*1.04, "#c4deff99", "#aecbff00");
+    }
     const tilt = planet.tilt;
-    if (planet.rings) paintPlanetRings(ctx, x, y, radius, tilt, Math.PI, 2 * Math.PI);
+    const detail = smoothFade((radius - 1.5) / 1.5);
+    if (detail < 1) {
+      ctx.globalAlpha = alpha * (1 - detail);
+      dot(ctx,x,y,radius,"rgb("+planet.textures.color.join(",")+")");
+      if (!detail) continue;
+    }
+    ctx.globalAlpha = alpha * detail;
+    if (planet.rings) paintPlanetRings(ctx, x, y, radius, tilt, Math.PI, 2 * Math.PI, lightAngle);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(tilt);
-    const turns = (elapsed % planet.spinPeriod) / planet.spinPeriod;
+    const turns = (elapsed / (planet.spinPeriod * 1.45)) % 1;
     const spin = (1 + planet.spinPhase + turns) % 1;
-    const texture = planet.textures[Math.floor(spin * planetSpinFrames)];
+    const texture = makePlanetTexture(planet.textures, Math.floor(spin*planetSpinFrames), lightAngle-tilt, radius<10?24:radius<36?72:160, planet);
     ctx.drawImage(texture, -radius, -radius, radius * 2, radius * 2);
     ctx.restore();
-    if (planet.rings) paintPlanetRings(ctx, x, y, radius, tilt, 0, Math.PI);
+    if (planet.rings) paintPlanetRings(ctx, x, y, radius, tilt, 0, Math.PI, lightAngle);
   }
   ctx.restore();
 }
 
-function paintPlanetRings(ctx, x, y, radius, tilt, start, end) {
-  const bands = [[1.31, "#c3a58770", .09], [1.53, "#e5ca9ba8", .23], [1.81, "#ceb79a67", .14], [1.98, "#b7a78c44", .08]];
-  for (const [distance, color, thickness] of bands) {
+function paintPlanetRings(ctx, x, y, radius, tilt, start, end, lightAngle) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(tilt);
+  ctx.scale(radius,radius*.31);
+  const dx=Math.cos(lightAngle-tilt), dy=Math.sin(lightAngle-tilt);
+  const shadow=ctx.createLinearGradient(-dx*2,-dy*2,dx*2,dy*2);
+  shadow.addColorStop(0,"#241c32");
+  shadow.addColorStop(.24,"#645570");
+  shadow.addColorStop(.42,"#c5b7a7");
+  shadow.addColorStop(1,"#fff1cd");
+  const alpha=ctx.globalAlpha;
+  if (!start) {
     ctx.beginPath();
-    ctx.ellipse(x, y, radius * distance, radius * distance * .31, tilt, start, end);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = radius * thickness;
+    ctx.arc(0,.15,1.52,0,Math.PI);
+    ctx.strokeStyle="#100e2259";
+    ctx.lineWidth=.32;
     ctx.stroke();
   }
+  ctx.strokeStyle=shadow;
+  const count=radius<12?9:48;
+  for(let i=0;i<count;i++){
+    const t=i/count;
+    if ((t>.56 && t<.62) || (t>.82 && t<.85)) continue;
+    ctx.globalAlpha=alpha*(t<.18?.28:t<.56?.83:.51)*(.78+.22*Math.cos(i*2.7));
+    ctx.lineWidth=.88/count;
+    ctx.beginPath();
+    ctx.arc(0,0,1.18+t*.91,start,end);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
-
 const stardust = (() => {
   const random = seeded(513);
   return Array.from({ length: 64 }, () => ({
@@ -1988,8 +2238,8 @@ const stardust = (() => {
   }));
 })();
 
-function paintStardust(ctx, width, height, view, intensity, phase, rotate = true) {
-  const angle = rotate ? phase * Math.PI * 2 : 0;
+function paintStardust(ctx, width, height, view, intensity, phase) {
+  const angle = phase * Math.PI * 2;
   const centerX = width / 2 + (view.centerX - width / 2) * 1.65;
   const centerY = height / 2 + (view.centerY - height / 2) * 1.65;
   const span = Math.min(width, height);
@@ -2016,11 +2266,36 @@ function paintStardust(ctx, width, height, view, intensity, phase, rotate = true
   ctx.restore();
 }
 
+// Cache the dust field in galaxy coordinates to avoid flicker.
+function makeDustVeil() {
+  const canvas=element("canvas");
+  canvas.width=1024;
+  canvas.height=576;
+  const ctx=canvas.getContext("2d");
+  const image=ctx.createImageData(1024,576);
+  for(let y=0;y<576;y++) for(let x=0;x<1024;x++){
+    const u=x/75, v=y/75;
+    const warp=spaceNoise(u*.7,v*.7)*1.6;
+    let density=0;
+    for(let f=1;f<=32;f*=2)
+      density+=Math.abs(spaceNoise((u+warp)*f,v*f)-.5)/f;
+    const cloud=Math.max(0,.82-density-.28*Math.abs(v-3.8+1.6*Math.sin(u+warp)));
+    const violet=spaceNoise(u,v+42);
+    const i=4*(y*1024+x);
+    image.data[i]=2+cloud*(38+violet*95);
+    image.data[i+1]=4+cloud*(90-45*violet);
+    image.data[i+2]=13+cloud*166;
+    image.data[i+3]=65+120*spaceNoise(u*.68,v*.68+75);
+  }
+  ctx.putImageData(image,0,0);
+  return canvas;
+}
+let dustVeil;
 function paintUniverse(ctx, width, height, intensity, phase, panX = 0, panY = 0, approach = 0) {
   const angle = (phase % 1) * Math.PI * 2;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const zoom = 1.12 + approach * .055;
+  const zoom = 1.025 + approach * .006;
   const imageHeight = Math.hypot(width, height) * zoom;
   const imageWidth = imageHeight * 16 / 9;
   const limitX = (imageWidth - width * Math.abs(cos) - height * Math.abs(sin)) / 2;
@@ -2038,6 +2313,8 @@ function paintUniverse(ctx, width, height, intensity, phase, panX = 0, panY = 0,
     ctx.translate(centerX, centerY);
     ctx.rotate(angle);
     ctx.drawImage(universeStill, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
+    dustVeil ??= makeDustVeil();
+    ctx.drawImage(dustVeil, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
     ctx.restore();
   }
   return { centerX, centerY, zoom, cos, sin, approach };
