@@ -153,6 +153,10 @@ document.querySelector("#privacy").addEventListener("click", () => {
   document.querySelector("#privacy-dialog").showModal();
 });
 
+document.querySelector("#about-experience").addEventListener("click", () => {
+  document.querySelector("#experience-dialog").showModal();
+});
+
 function reduced() {
   return systemMotion.matches || state.reduceMotion;
 }
@@ -211,10 +215,15 @@ document.addEventListener("click", retryHomeMusic);
 document.addEventListener("pointerup", retryHomeMusic);
 document.addEventListener("keydown", retryHomeMusic);
 
+const homeOnly = true;
+
 function render() {
   disposeSky?.();
   disposeSky = drawCurrentSky = undefined;
   main.replaceChildren();
+  if (homeOnly && location.hash && location.hash !== "#home") {
+    history.replaceState(null, "", "#home");
+  }
   const route = location.hash.slice(1) || "home";
   const isReflection = route === "reflection" || state.experiments.some(item => route === "experiment/" + item.id);
   const isLibrary = !isReflection && (route === "experiments" || route.startsWith("experiment/"));
@@ -270,9 +279,11 @@ function renderHome() {
   });
   content.append(
     message(element("h1", "visually-hidden"), "放手，你的身后是整个宇宙"),
-    form,
-    message(link("", "hero-continue", "#preparation"), "如果暂时放下了恐惧，你真正想过怎样的人生？")
+    form
   );
+  if (!homeOnly) {
+    content.append(message(link("", "hero-continue", "#preparation"), "如果暂时放下了恐惧，你真正想过怎样的人生？"));
+  }
   hero.append(sky, content);
   main.append(hero);
   attachSky(sky, { interactive: true });
@@ -302,7 +313,8 @@ function showBackground(returnFocus) {
     ["它既是我送给自己的一份礼物，也是一份送给所有曾经或正在经历恐惧与不安的人的礼物。"],
     ["我也仍然在练习放手。"],
     ["愿我们都能慢慢学会，不必掌控一切，也可以勇敢地生活。"],
-    ["放手，你的身后是整个宇宙！", true]
+    ["放手，你的身后是整个宇宙！", true],
+    ["主要灵感来源于迈克尔·辛格《清醒地活》和《臣服实验》。"]
   ];
   for (const [text, emphasized] of paragraphs) {
     const paragraph = element("p");
@@ -590,32 +602,14 @@ function showAttemptDelivery(room, text, returnFocus, flagged) {
   const list = attemptList(text);
   text = "";
   const actions = element("div", "attempt-actions");
-  const status = element("p", "attempt-copy-status");
-  status.setAttribute("role", "status");
-  const copy = message(button("", "secondary", async () => {
-    const lines = Array.from(list.children, item => item.textContent).join("\n");
-    try {
-      await navigator.clipboard.writeText(lines);
-      message(status, "已复制到剪贴板");
-    } catch {
-      if (!layer.isConnected) return;
-      const range = document.createRange();
-      range.selectNodeContents(list);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      message(status, "无法自动复制，请手动复制清单内容。");
-    }
-  }), "复制清单");
   const close = message(button("", "primary", finish), "完成");
-  actions.append(copy, close);
+  actions.append(close);
   card.append(
     constellation,
     message(element("h2"), title),
     list,
     message(element("p", "attempt-closing"), flagged ? illegalActReminder : "不如去真实的人生试一试吧！如果你感到失控和害怕，记得放手交给宇宙！"),
-    actions,
-    status
+    actions
   );
   layer.append(planet, card);
   room.append(layer);
@@ -660,7 +654,6 @@ function showAttemptDelivery(room, text, returnFocus, flagged) {
     if (layer.inert) return;
     cancelAnimationFrame(frame);
     list.replaceChildren();
-    status.textContent = "";
     returnFocus.form.reset();
     const content = room.querySelector(".prep-content");
     const ending = element("div", "journey-ending");

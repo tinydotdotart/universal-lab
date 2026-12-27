@@ -42,7 +42,8 @@ nav a,.quiet{font-size:.875rem;color:var(--muted)}
 nav a{display:block;padding:10px 0}
 nav a[aria-current],nav a:hover,.quiet:hover{color:var(--ink)}
 .foot{border-bottom:0;border-top:1px solid #a7c2ff20}
-.foot-inner{min-height:62px;gap:12px}
+.foot-inner{min-height:62px;gap:0 clamp(12px,2vw,28px);flex-wrap:wrap}
+.foot-inner #motion{margin-left:auto}
 .quiet{background:none;border:0;padding:8px 0}
 .quiet span[aria-hidden=true]{margin-right:5px;color:#b0c7ff}
 .quiet[aria-pressed=true]{color:var(--accent)}
@@ -106,8 +107,6 @@ body{--space:#05060b}
 .attempt-card .attempt-list li::marker{color:#ffdc9e}
 .attempt-closing{margin:0 0 22px;color:#c4d3ee;line-height:1.75}
 .attempt-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
-.attempt-copy-status{margin:12px 0 0;text-align:center;color:#c4d3ee;font-size:.9rem}
-.attempt-copy-status:empty{margin:0}
 body:has(.journey-ending) :is(.top,.foot,#save-error){display:none}
 .experiment-room.is-finished{height:100dvh;min-height:0;overflow:hidden}
 .is-finished .prep-content{position:absolute;bottom:0}

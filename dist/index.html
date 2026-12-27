@@ -8,7 +8,7 @@
   <title>放手，你的身后是整个宇宙</title>
   <link rel="stylesheet" href="style.css?v=20261225-1">
   <script src="translations.js?v=20261222-2" defer></script>
-  <script src="app.js?v=20261225-1" defer></script>
+  <script src="app.js?v=20261227-1" defer></script>
 </head>
 <body>
   <header class="top">
@@ -25,6 +25,7 @@
   <footer class="foot">
     <div class="foot-inner">
       <button id="privacy" class="quiet" type="button"><span aria-hidden="true">⌑</span><span class="privacy-label" data-i18n>隐私与数据说明</span></button>
+      <button id="about-experience" class="quiet" type="button" aria-haspopup="dialog" data-i18n>关于此体验</button>
       <button id="motion" class="quiet" type="button" aria-pressed="false">减少动态效果</button>
     </div>
   </footer>
@@ -39,6 +40,17 @@
         <li><strong data-i18n>即时清除</strong><span data-i18n>：体验结束、刷新或离开页面后，所有输入内容及由此生成的清单将立即清除，不会形成历史记录，也无法恢复。</span></li>
         <li><strong data-i18n>不收集个人信息</strong><span data-i18n>：本网站不会主动收集、存储、分享或出售任何个人信息。</span></li>
       </ul>
+      <button class="primary" data-i18n>知道了</button>
+    </form>
+  </dialog>
+  <dialog id="experience-dialog" aria-labelledby="experience-title">
+    <form method="dialog">
+      <h2 id="experience-title" tabindex="-1" autofocus data-i18n>关于此体验</h2>
+      <p data-i18n>本网站是一个基于创作者个人生活体验与哲学思考而设计的自我觉察和情绪表达空间。</p>
+      <p data-i18n>放手并不意味着放弃责任、停止行动或逃避现实，而是尝试放下对暂时无法掌控之事的过度执着。</p>
+      <p data-i18n>每个人的体验和感受都可能不同。你无需强迫自己放下，也无需期待自己在体验后立即变得平静。如果感到不适，你可以随时暂停或离开。</p>
+      <p data-i18n>本网站不提供心理诊断或治疗，也不能替代专业的医疗及心理支持。如果你正在经历持续或严重的心理困扰，请尝试向信任的人或专业人士寻求帮助。如面临紧急危险，请及时联系当地紧急救助服务。</p>
+      <p data-i18n>愿你以适合自己的方式，温柔而勇敢地面对真实的人生。</p>
       <button class="primary" data-i18n>知道了</button>
     </form>
   </dialog>
